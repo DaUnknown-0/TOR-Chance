@@ -23,7 +23,7 @@ namespace TOR_ChanceModifier {
     [BepInProcess("Among Us.exe")]
     public class ChancePlugin : BasePlugin {
         public const string Id = "com.tormod.chancemodifier";
-        public const string VersionString = "1.3.1";
+        public const string VersionString = "1.3.1.1";
         public static System.Version Version = System.Version.Parse(VersionString);
 
         public static BepInEx.Logging.ManualLogSource Logger;
@@ -251,6 +251,11 @@ namespace TOR_ChanceModifier {
             ChanceOptions.modifierChanceTasksEnabled = CustomOption.Create(
                 1138, Types.Modifier, "Enable Task Reduction", false,
                 ChanceOptions.modifierChanceActivationMode, false, null, "", true);
+
+            // Round and meeting extras: options 1150-1155, callId 225 (ChanceExtras).
+            ChanceEvents.CreateOptions();
+            ChanceTwists.CreateOptions();
+            ChanceCrates.CreateOptions();
 
             Harmony.PatchAll(typeof(ChancePlugin).Assembly);
             // Vote multiplier targets a private nested TOR method, so it is patched manually
