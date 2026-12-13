@@ -167,7 +167,8 @@ namespace TOR_ChanceModifier {
                 t.text = $"<size=55%><color=#FF8C00>CHAOS EVENT</color></size>\n<color=#FFD23F>{Names[ev]}</color>\n<size=45%>{Blurbs[ev]}</size>";
 
                 if (reminder != null) UnityEngine.Object.Destroy(reminder);
-                reminderText = MakeText(hud.transform, "ChanceEventReminder", new Vector3(0f, 2.55f, -60f), 2.2f);
+                // just above the room name: at the top it lay over the HUD lines (version, ping) and the task bar
+                reminderText = MakeText(hud.transform, "ChanceEventReminder", new Vector3(0f, -1.95f, -60f), 2.2f);
                 reminder = reminderText.transform.parent.gameObject;
                 reminderText.text = $"<color=#FF8C00>Chaos:</color> <color=#FFD23F>{Names[ev]}</color>";
             } catch (Exception e) { Log($"banner: {e.Message}"); yield break; }
