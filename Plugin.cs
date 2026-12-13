@@ -23,7 +23,7 @@ namespace TOR_ChanceModifier {
     [BepInProcess("Among Us.exe")]
     public class ChancePlugin : BasePlugin {
         public const string Id = "com.tormod.chancemodifier";
-        public const string VersionString = "1.3.1.2";
+        public const string VersionString = "1.3.1.3";
         public static System.Version Version = System.Version.Parse(VersionString);
 
         public static BepInEx.Logging.ManualLogSource Logger;
@@ -66,6 +66,9 @@ namespace TOR_ChanceModifier {
                 Logger.LogInfo("ChanceMod is disabled in config — skipping load.");
                 return;
             }
+
+            // Every option created from here to ChanceCrates is this mod's (HostOptionGate).
+            var optionsBefore = HostOptionGate.Snapshot();
 
             // Create options here – TOR has already called CustomOptionHolder.Load()
             string[] rates     = CustomOptionHolder.rates;
@@ -256,6 +259,7 @@ namespace TOR_ChanceModifier {
             ChanceEvents.CreateOptions();
             ChanceTwists.CreateOptions();
             ChanceCrates.CreateOptions();
+            HostOptionGate.AddNewSince(optionsBefore);
 
             Harmony.PatchAll(typeof(ChancePlugin).Assembly);
             // Vote multiplier targets a private nested TOR method, so it is patched manually
