@@ -171,7 +171,9 @@ namespace TOR_ChanceModifier {
             TextMeshPro t = null;
             try {
                 if (note != null) UnityEngine.Object.Destroy(note);
-                t = MakeText(HudManager.Instance.transform, "ChanceCrateNote", new Vector3(0f, 2.2f, -60f), 2.6f);
+                // Lower centre, between the player and the room name: at the top it lay over the HUD lines (version, ping)
+                // and the task list.
+                t = MakeText(HudManager.Instance.transform, "ChanceCrateNote", new Vector3(0f, -1.3f, -60f), 2.6f);
                 note = t.transform.parent.gameObject;
                 t.text = text;
             } catch (Exception e) { Log($"note: {e.Message}"); yield break; }
