@@ -242,7 +242,7 @@ namespace TOR_ChanceModifier {
                     px[y * size + x] = c;
                 }
             tex.SetPixels32(px);
-            tex.Apply(false, false);
+            tex.Apply(false, true);
             tex.hideFlags |= HideFlags.HideAndDontSave;
             var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), ppu);
             sp.hideFlags |= HideFlags.HideAndDontSave;
@@ -254,25 +254,26 @@ namespace TOR_ChanceModifier {
         [HarmonyPatch(typeof(HudManager), nameof(HudManager.Update))]
         private static class TickPatch {
             public static void Postfix() {
+                if (crate is null && spawnAt <= 0f) return;
                 try {
                     // Bob and pulse.
-                    if (crate != null) {
+                    if (crate.Exists()) {
                         float b = Mathf.Sin(Time.time * 3f) * 0.06f;
                         crate.transform.position = new Vector3(cratePos.x, cratePos.y + 0.15f + b, cratePos.y / 1000f + 0.0005f);
                         crate.transform.localScale = Vector3.one * (1f + Mathf.Sin(Time.time * 5f) * 0.04f);
                     }
-                    var lp = PlayerControl.LocalPlayer;
+                    var lp = ChanceFast.Me;
                     // Touch: the local player walks into the crate.
-                    if (crate != null && lp != null && lp.Data != null && !lp.Data.IsDead && !lp.inVent && MeetingHud.Instance == null
+                    if (crate.Exists() && lp.Exists() && lp.Info().Exists() && !lp.Info().IsDead && !lp.inVent && ChanceFast.Meeting.Gone()
                         && Vector2.Distance(lp.GetTruePosition(), cratePos) < Reach && Time.time - claimSentAt > 1f) {
                         claimSentAt = Time.time;
-                        if (AmongUsClient.Instance.AmHost) HostClaim(lp, crateId);
+                        if (ChanceFast.Client.AmHost) HostClaim(lp, crateId);
                         else Send(w => { w.Write(OpClaim); w.Write(crateId); });
                     }
                     // Host: spawn once per round after the delay.
-                    if (spawnAt > 0f && AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost && Enabled) {
-                        bool gameplay = ShipStatus.Instance != null && lp != null && MeetingHud.Instance == null
-                                        && ExileController.Instance == null && IntroCutscene.Instance == null;
+                    if (spawnAt > 0f && ChanceFast.Client.Exists() && ChanceFast.Client.AmHost && Enabled) {
+                        bool gameplay = ChanceFast.Ship.Exists() && lp.Exists() && ChanceFast.Meeting.Gone()
+                                        && ChanceFast.Exile.Gone() && IntroCutscene.Instance.Gone();
                         if (!gameplay) return;
                         if (Time.time >= spawnAt) { spawnAt = -1f; HostSpawn(); }
                     }
@@ -284,10 +285,9 @@ namespace TOR_ChanceModifier {
         private static class SpeedPatch {
             [HarmonyPriority(Priority.Last)]
             public static void Postfix(PlayerPhysics __instance) {
-                if (speedUntil == 0f || !__instance.AmOwner || __instance.body == null || __instance.myPlayer == null) return;
-                if (__instance.myPlayer != PlayerControl.LocalPlayer || !__instance.myPlayer.CanMove) return;
-                float m = SpeedMultiplier;
-                if (m != 1f) __instance.body.velocity *= m;
+                if (Time.time >= speedUntil || !__instance.Mine() || __instance.body.Gone() || __instance.myPlayer.Gone()) return;
+                if (!ChanceFast.Same(__instance.myPlayer, ChanceFast.Me) || !__instance.myPlayer.CanMove) return;
+                __instance.body.ScaleVelocity(speedMul);
             }
         }
 
@@ -295,7 +295,7 @@ namespace TOR_ChanceModifier {
         private static class VisionPatch {
             [HarmonyPriority(Priority.Last)]
             public static void Postfix(ref float __result, [HarmonyArgument(0)] NetworkedPlayerInfo player) {
-                if (visionUntil == 0f || player == null || PlayerControl.LocalPlayer == null || player.PlayerId != PlayerControl.LocalPlayer.PlayerId) return;
+                if (Time.time >= visionUntil || player.Gone() || ChanceFast.Me.Gone() || player.PlayerId != ChanceFast.Me.PlayerId) return;
                 __result *= VisionMultiplier;
             }
         }

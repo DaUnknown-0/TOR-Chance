@@ -121,7 +121,7 @@ namespace TOR_ChanceModifier
 
             // Left the lobby / returned to the menu: the GameStartManager.Update postfix that drives
             // this panel stops firing, so close it here and unfreeze. Unlock state is kept.
-            if (_panel != null && _panel.activeSelf && !LobbyExists())
+            if (_panel.Exists() && _panel.IsOn() && !LobbyExists())
             {
                 HidePanel();
                 return;
@@ -139,7 +139,7 @@ namespace TOR_ChanceModifier
                 }
             }
 
-            if (_panel == null || !_panel.activeSelf) return;
+            if (_panel.Gone() || !_panel.IsOn()) return;
 
             // The overlay only blocks the mouse — freeze the bean so the host can't walk around or
             // interact with the lobby while the gate is locked.
@@ -157,7 +157,7 @@ namespace TOR_ChanceModifier
             if (_errorClearTimer > 0f)
             {
                 _errorClearTimer -= Time.deltaTime;
-                if (_errorClearTimer <= 0f && _statusLabel != null)
+                if (_errorClearTimer <= 0f && _statusLabel.Exists())
                     _statusLabel.text = "";
             }
 
@@ -170,7 +170,7 @@ namespace TOR_ChanceModifier
                 bool pasted = false;
                 foreach (char c in paste)
                     if (!char.IsControl(c)) { _inputBuffer += c; pasted = true; }
-                if (pasted && _maskedLabel != null)
+                if (pasted && _maskedLabel.Exists())
                     _maskedLabel.text = new string('●', _inputBuffer.Length);
                 return;
             }
@@ -201,7 +201,7 @@ namespace TOR_ChanceModifier
                 }
             }
 
-            if (bufferChanged && _maskedLabel != null)
+            if (bufferChanged && _maskedLabel.Exists())
                 _maskedLabel.text = new string('●', _inputBuffer.Length);
         }
 
@@ -250,7 +250,7 @@ namespace TOR_ChanceModifier
         }
 
         private static bool IsUnlocked() =>
-            UsefulStuffActive ? UsefulStuffUnlocked : ((Instance != null && Instance._unlocked) || _trustedPresent);
+            UsefulStuffActive ? UsefulStuffUnlocked : ((Instance.Exists() && Instance._unlocked) || _trustedPresent);
 
         // ── Trusted players (only used when UsefulTORStuff is not loaded) ─────────────────────
 
@@ -265,7 +265,7 @@ namespace TOR_ChanceModifier
             // sonst kippt er bei jedem Rundenstart auf "weg" und nach der Runde wieder zurück (nur Log).
             try
             {
-                var state = AmongUsClient.Instance?.GameState;
+                var state = ChanceFast.Client?.GameState;
                 if (state == InnerNet.InnerNetClient.GameStates.Started
                     || state == InnerNet.InnerNetClient.GameStates.Ended) return;
             }
@@ -274,13 +274,13 @@ namespace TOR_ChanceModifier
             string who = null;
             try
             {
-                var ac = AmongUsClient.Instance;
-                if (ac != null && ac.AmHost && LobbyExists())
+                var ac = ChanceFast.Client;
+                if (ac.Exists() && ac.AmHost && LobbyExists())
                 {
-                    foreach (var p in PlayerControl.AllPlayerControls.ToArray())
+                    foreach (var p in ChanceFast.Players)
                     {
-                        if (p == null || p.Data == null) continue;
-                        if (IsTrustedPuid(p.Data.Puid)) { who = p.Data.PlayerName ?? "?"; break; }
+                        if (p.Gone() || p.Info().Gone()) continue;
+                        if (IsTrustedPuid(p.Info().Puid)) { who = p.Info().PlayerName ?? "?"; break; }
                     }
                 }
             }
@@ -717,8 +717,8 @@ namespace TOR_ChanceModifier
             [HarmonyPriority(Priority.Low)]
             public static void Postfix()
             {
-                if (Instance == null) return;
-                if (AmongUsClient.Instance == null || !AmongUsClient.Instance.AmHost) return;
+                if (Instance.Gone()) return;
+                if (ChanceFast.Client.Gone() || !ChanceFast.Client.AmHost) return;
                 if (UsefulStuffActive) return;
 
                 TrustTick(false);   // before deciding, so the panel never flashes up for a trusted player

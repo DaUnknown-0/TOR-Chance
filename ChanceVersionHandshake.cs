@@ -213,12 +213,12 @@ namespace TOR_ChanceModifier {
             try {
                 if (resharesLeft <= 0) return;
                 if (Time.realtimeSinceStartup < nextReshareAt) return;
-                var client = AmongUsClient.Instance;
-                if (client == null || PlayerControl.LocalPlayer == null) return;
+                var client = ChanceFast.Client;
+                if (client.Gone() || ChanceFast.Me.Gone()) return;
 
                 bool missing = false;
                 foreach (InnerNet.ClientData c in client.allClients.ToArray()) {
-                    if (c == null || c.Character == null) continue;
+                    if (c == null || c.Character.Gone()) continue;
                     if (c.Id == client.ClientId) continue;
                     if (playerVersions.ContainsKey(c.Id)) continue;
                     missing = true;
@@ -238,34 +238,42 @@ namespace TOR_ChanceModifier {
         // Chance warning to the GameStartText TOR rebuilds each frame, instead of fighting over it.
         [HarmonyPatch(typeof(GameStartManager), nameof(GameStartManager.Update))]
         static class GameStartManagerUpdatePatch {
+            private static string chanceMsg = "";
+            private static float nextMessageAt;
+
             [HarmonyPriority(Priority.Low)]
             public static void Postfix(GameStartManager __instance) {
-                if (PlayerControl.LocalPlayer != null && !versionSent) {
+                if (ChanceFast.Me.Exists() && !versionSent) {
                     versionSent = true;
                     ShareVersion();
                 }
 
-                if (AmongUsClient.Instance == null) return;
+                if (ChanceFast.Client.Gone()) return;
                 ReshareIfSomeoneIsMissing();
                 // F1: immer den Snapshot veröffentlichen, damit ein vorhandener kombinierter
                 // Renderer (UsefulTORStuff) die Chance-Spalte zeichnen kann.
                 PublishSnapshot();
 
-                if (!AmongUsClient.Instance.AmHost) return;
+                if (!ChanceFast.Client.AmHost) return;
                 if (__instance.startState == GameStartManager.StartingStates.Countdown) return;
 
                 // F1: Ist UsefulTORStuff geladen, besitzt es die kombinierte Mod-Check-Übersicht —
                 // dann KEIN eigenes Standalone-Block, sonst sähe der Host zwei getrennte Listen.
                 // The no-effect note is Chance's own, so it shows next to the combined renderer too.
-                string chanceMsg = CombinedRendererPresent() ? "" : BuildMismatchMessage();
-                string note = Chance.NoEffectNote();
-                if (note != "") chanceMsg = chanceMsg == "" ? note : chanceMsg + "\n" + note;
+                // Put together four times a second; TOR rebuilds the label every frame, so it is written every frame.
+                float now = Time.realtimeSinceStartup;
+                if (now >= nextMessageAt) {
+                    nextMessageAt = now + 0.25f;
+                    chanceMsg = CombinedRendererPresent() ? "" : BuildMismatchMessage();
+                    string note = Chance.NoEffectNote();
+                    if (note != "") chanceMsg = chanceMsg == "" ? note : chanceMsg + "\n" + note;
+                }
                 if (chanceMsg == "") return;
 
                 var text = __instance.GameStartText;
-                if (text == null) return;
+                if (text.Gone()) return;
 
-                if (!__instance.GameStartTextParent.activeSelf || string.IsNullOrEmpty(text.text)) {
+                if (!__instance.GameStartTextParent.IsOn() || string.IsNullOrEmpty(text.text)) {
                     text.text = chanceMsg;
                     text.transform.localPosition = __instance.StartButton.transform.localPosition + Vector3.up * 5;
                     text.transform.localScale = new Vector3(2f, 2f, 1f);

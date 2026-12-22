@@ -787,7 +787,7 @@ namespace TOR_ChanceModifier {
             public static void Postfix() {
                 if (!pending) return;
                 try {
-                    bool dead = exiled == null || exiled.IsDead || exiled.Disconnected;
+                    bool dead = exiled.Gone() || exiled.IsDead || exiled.Disconnected;
                     if (!dead && Time.time < giveUpAt) return;
                     pending = false;
                     exiled = null;

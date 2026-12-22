@@ -212,10 +212,11 @@ namespace TOR_ChanceModifier {
         }
 
         private static void ShowNames(bool show) {
-            foreach (var p in PlayerControl.AllPlayerControls) {
+            foreach (var p in ChanceFast.Players) {
                 try {
-                    if (p == null || p.cosmetics == null || p.cosmetics.nameText == null) continue;
-                    if (p.cosmetics.nameText.gameObject.activeSelf != show) p.cosmetics.nameText.gameObject.SetActive(show);
+                    if (p.Gone() || p.cosmetics.Gone() || p.cosmetics.nameText.Gone()) continue;
+                    var tag = p.cosmetics.nameText.gameObject;
+                    if (tag.IsOn() != show) tag.SetActive(show);
                 } catch { }
             }
         }
@@ -227,9 +228,9 @@ namespace TOR_ChanceModifier {
             [HarmonyPriority(Priority.Last)]
             public static void Postfix(PlayerPhysics __instance) {
                 if (Current != 1 && Current != 2) return;
-                if (!__instance.AmOwner || __instance.body == null || __instance.myPlayer == null) return;
-                if (!__instance.myPlayer.CanMove || __instance.myPlayer.Data == null || __instance.myPlayer.Data.IsDead) return;
-                __instance.body.velocity *= SpeedMultiplier;
+                if (!__instance.Mine() || __instance.body.Gone() || __instance.myPlayer.Gone()) return;
+                if (!__instance.myPlayer.CanMove || __instance.myPlayer.Info().Gone() || __instance.myPlayer.Info().IsDead) return;
+                __instance.body.ScaleVelocity(SpeedMultiplier);
             }
         }
 
@@ -238,7 +239,7 @@ namespace TOR_ChanceModifier {
             [HarmonyPriority(Priority.Last)]
             public static void Postfix(ref float __result, [HarmonyArgument(0)] NetworkedPlayerInfo player) {
                 if (Current != 3 && Current != 4) return;
-                if (player == null || player.IsDead || PlayerControl.LocalPlayer == null || player.PlayerId != PlayerControl.LocalPlayer.PlayerId) return;
+                if (player.Gone() || player.IsDead || ChanceFast.Me.Gone() || player.PlayerId != ChanceFast.Me.PlayerId) return;
                 __result *= VisionMultiplier;
             }
         }
@@ -249,11 +250,11 @@ namespace TOR_ChanceModifier {
             [HarmonyPriority(Priority.Last)]
             public static void Postfix() {
                 try {
-                    if (Current == 6 && MeetingHud.Instance == null) ShowNames(false);
-                    if (!rollPending || AmongUsClient.Instance == null || !AmongUsClient.Instance.AmHost) return;
-                    var lp = PlayerControl.LocalPlayer;
-                    bool gameplay = ShipStatus.Instance != null && lp != null && MeetingHud.Instance == null
-                                    && ExileController.Instance == null && IntroCutscene.Instance == null && lp.CanMove;
+                    if (Current == 6 && ChanceFast.Meeting.Gone()) ShowNames(false);
+                    if (!rollPending || ChanceFast.Client.Gone() || !ChanceFast.Client.AmHost) return;
+                    var lp = ChanceFast.Me;
+                    bool gameplay = ChanceFast.Ship.Exists() && lp.Exists() && ChanceFast.Meeting.Gone()
+                                    && ChanceFast.Exile.Gone() && IntroCutscene.Instance.Gone() && lp.CanMove;
                     if (!gameplay) { rollAt = Time.time + 2f; return; }
                     if (Time.time < rollAt) return;
                     rollPending = false;
@@ -449,8 +450,8 @@ namespace TOR_ChanceModifier {
             public static bool Prepare() => DiagMode == "events" || DiagMode == "all";
             [HarmonyPriority(Priority.First)]
             public static void Postfix(PlayerPhysics __instance) {
-                if (!diagWalk || __instance == null || !__instance.AmOwner || __instance.body == null) return;
-                if (__instance.myPlayer != PlayerControl.LocalPlayer) return;
+                if (!diagWalk || __instance.Gone() || !__instance.Mine() || __instance.body.Gone()) return;
+                if (!ChanceFast.Same(__instance.myPlayer, ChanceFast.Me)) return;
                 __instance.body.velocity = new Vector2(2.5f, 0f);
             }
         }
