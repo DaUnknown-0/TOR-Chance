@@ -216,7 +216,7 @@ namespace TOR_ChanceModifier {
             [HarmonyPriority(Priority.Last)]
             public static void Postfix(MeetingHud __instance) {
                 try {
-                    if (rollArmed && Time.time >= rollAt && AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost) {
+                    if (rollArmed && Time.time >= rollAt && ChanceFast.Client.Exists() && ChanceFast.Client.AmHost) {
                         rollArmed = false;
                         HostRoll();
                     }
@@ -227,7 +227,7 @@ namespace TOR_ChanceModifier {
                     // Mystery Plates: written every frame after TOR has rebuilt the names.
                     if (Current == 5 && __instance.state != MeetingHud.VoteStates.Results && __instance.state != MeetingHud.VoteStates.Proceeding)
                         foreach (var p in __instance.playerStates)
-                            if (p != null && p.NameText != null && p.NameText.text != "???") p.NameText.text = "???";
+                            if (p.Exists() && p.NameText.Exists() && p.NameText.text != "???") p.NameText.text = "???";
                 } catch (Exception e) { pendingTwist = 0; Log($"tick: {e.Message}"); }
             }
         }

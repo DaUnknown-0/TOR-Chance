@@ -23,7 +23,7 @@ namespace TOR_ChanceModifier {
     [BepInProcess("Among Us.exe")]
     public class ChancePlugin : BasePlugin {
         public const string Id = "com.tormod.chancemodifier";
-        public const string VersionString = "1.4.0";
+        public const string VersionString = "1.4.0.1";
         public static System.Version Version = System.Version.Parse(VersionString);
 
         public static BepInEx.Logging.ManualLogSource Logger;
@@ -288,7 +288,8 @@ namespace TOR_ChanceModifier {
         [HarmonyPriority(Priority.Low)]
         public static void Postfix(PingTracker __instance) {
             if (ReferenceEquals(__instance, null) || ReferenceEquals(__instance.text, null) || __instance.text.m_CachedPtr == System.IntPtr.Zero) return;   // no Unity ==: it boxes a bool per call (il2cpp heap), every frame in every mod
-            string text = __instance.text.text;
+            if (PingMemo.Serve(__instance.text)) return;
+            string text = __instance.text.text, before = text;
             if (string.IsNullOrEmpty(text)) return;
 
             cachedLine ??= $"<color=#FF8C00>TOR - Unknown Chaos</color> v{VersionDisplay.Format(ChancePlugin.Version)}";
@@ -299,8 +300,9 @@ namespace TOR_ChanceModifier {
             // identical string. Six of our mods write this same field one after another each
             // frame and Render() is idempotent within a frame, so at most one of those writes
             // carries a change. See the same guard in the other five plugins.
-            if (!string.Equals(__instance.text.text, text, StringComparison.Ordinal))
+            if (!string.Equals(before, text, StringComparison.Ordinal))
                 __instance.text.text = text;
+            PingMemo.Remember(__instance.text, before, text);
         }
     }
 }

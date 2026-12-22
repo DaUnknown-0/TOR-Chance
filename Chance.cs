@@ -298,7 +298,7 @@ namespace TOR_ChanceModifier {
                 return true;
             }
 
-            if (AmongUsClient.Instance?.GameState != InnerNet.InnerNetClient.GameStates.Started) return false;
+            if (ChanceFast.Client?.GameState != InnerNet.InnerNetClient.GameStates.Started) return false;
 
             if (activationUnit == 0) {
                 if (meetingsElapsed < activationMeetings) return false;
@@ -623,10 +623,10 @@ namespace TOR_ChanceModifier {
         // the local player (CmdReportDeadBody is a client command), so each player rolls their own.
         public static void UpdateAutoReport(float deltaTime) {
             if (!IsActive() || !reportEnabled || reportChance <= 0f) return;
-            if (AmongUsClient.Instance?.GameState != InnerNet.InnerNetClient.GameStates.Started) return;
+            if (ChanceFast.Client?.GameState != InnerNet.InnerNetClient.GameStates.Started) return;
 
-            var lp = PlayerControl.LocalPlayer;
-            if (lp == null || lp.Data == null || lp.Data.IsDead) return;
+            var lp = ChanceFast.Me;
+            if (lp.Gone() || lp.Info().Gone() || lp.Info().IsDead) return;
             if (!IsChancePlayer(lp.PlayerId)) return;
 
             reportCheckTimer += deltaTime;
@@ -634,15 +634,15 @@ namespace TOR_ChanceModifier {
             reportCheckTimer = 0f;
 
             // Not while a meeting / exile cutscene is up, or while otherwise unable to act.
-            if (MeetingHud.Instance != null || ExileController.Instance != null) return;
+            if (ChanceFast.Meeting.Exists() || ChanceFast.Exile.Exists()) return;
             if (!lp.CanMove) return;
 
             DeadBody body = FindReportableBody(lp);
-            if (body == null) return;
+            if (body.Gone()) return;
 
             if (rnd.NextDouble() * 100f < reportChance) {
                 NetworkedPlayerInfo info = GameData.Instance.GetPlayerById(body.ParentId);
-                if (info != null) lp.CmdReportDeadBody(info);
+                if (info.Exists()) lp.CmdReportDeadBody(info);
             }
         }
 
@@ -694,8 +694,8 @@ namespace TOR_ChanceModifier {
     [HarmonyPatch(typeof(HudManager), nameof(HudManager.Update))]
     static class ChanceActivationTickPatch {
         public static void Postfix() {
-            if (AmongUsClient.Instance == null || !AmongUsClient.Instance.AmHost) return;
-            if (AmongUsClient.Instance.GameState != InnerNet.InnerNetClient.GameStates.Started) return;
+            if (ChanceFast.Client.Gone() || !ChanceFast.Client.AmHost) return;
+            if (ChanceFast.Client.GameState != InnerNet.InnerNetClient.GameStates.Started) return;
             if (Chance.IsActive()) return;
             Chance.TryActivate();
         }
@@ -888,9 +888,9 @@ namespace TOR_ChanceModifier {
         private static bool cachedLocalImpostor;
 
         public static void Postfix(PlayerControl p, bool showModifier, List<RoleInfo> __result) {
-            if (p == null || !showModifier || __result == null || !Chance.isChance(p.PlayerId)) return;
+            if (p.Gone() || !showModifier || __result == null || !Chance.isChance(p.PlayerId)) return;
 
-            bool localImpostor = PlayerControl.LocalPlayer?.Data?.Role?.IsImpostor == true;
+            bool localImpostor = ChanceFast.Me?.Info()?.Role?.IsImpostor == true;
             if (cachedVersion != Chance.statsVersion || cachedLocalImpostor != localImpostor) {
                 cache.Clear();
                 cachedVersion = Chance.statsVersion;
@@ -924,7 +924,7 @@ namespace TOR_ChanceModifier {
         public static void Postfix(ref float __result, ShipStatus __instance,
                                    [HarmonyArgument(0)] NetworkedPlayerInfo player) {
             if (!Chance.visionEnabled) return;
-            if (player == null) return;
+            if (player.Gone()) return;
             if (!Chance.isChance(player.PlayerId)) return;
             if (!Chance.visionMod.TryGetValue(player.PlayerId, out float vis)) return;
             __result = __result * vis;
@@ -965,15 +965,15 @@ namespace TOR_ChanceModifier {
         [HarmonyPriority(Priority.Last)]
         public static void Postfix(PlayerPhysics __instance) {
             if (!Chance.speedEnabled) return;
-            if (!__instance.AmOwner) return;
-            if (__instance.body == null || __instance.myPlayer == null) return;
-            var lp = PlayerControl.LocalPlayer;
-            if (lp == null || lp.Data == null || lp.Data.IsDead) return;
+            if (!__instance.Mine()) return;
+            if (__instance.body.Gone() || __instance.myPlayer.Gone()) return;
+            var lp = ChanceFast.Me;
+            if (lp.Gone() || lp.Info().Gone() || lp.Info().IsDead) return;
             if (!Chance.isChance(lp.PlayerId)) return;
             if (!Chance.speedMod.TryGetValue(lp.PlayerId, out float speed)) return;
-            if (AmongUsClient.Instance?.GameState != InnerNet.InnerNetClient.GameStates.Started) return;
+            if (ChanceFast.Client?.GameState != InnerNet.InnerNetClient.GameStates.Started) return;
             if (!__instance.myPlayer.CanMove) return;
-            __instance.body.velocity *= speed;
+            __instance.body.ScaleVelocity(speed);
         }
     }
 
@@ -991,7 +991,7 @@ namespace TOR_ChanceModifier {
         // already held min(time, lobby), a restart was never recognised and every roll above the
         // lobby value was capped back to it (audit 2026-10-03).
         [HarmonyPriority(Priority.First)]
-        public static void Prefix(PlayerControl __instance, out float __state) => __state = __instance != null ? __instance.killTimer : 0f;
+        public static void Prefix(PlayerControl __instance, out float __state) => __state = Chance.cooldownEnabled && __instance.Exists() ? __instance.killTimer : 0f;
 
         public static void Postfix(PlayerControl __instance, [HarmonyArgument(0)] float time, float __state) {
             if (!Chance.cooldownEnabled) return;
@@ -1002,7 +1002,7 @@ namespace TOR_ChanceModifier {
             // re-issuing KillButton.SetCoolDown with a different max fought TORs values in the same frame
             // (visible "0 -> jumps up" and a hijacked reduced bounty cooldown). Let TOR own this role's
             // cooldown entirely; the Chance cooldown effect simply doesn't apply to a BountyHunter.
-            if (BountyHunter.bountyHunter != null && __instance == BountyHunter.bountyHunter) return;
+            if (BountyHunter.bountyHunter.Exists() && ChanceFast.Same(__instance, BountyHunter.bountyHunter)) return;
             if (!Chance.cooldownMod.TryGetValue(__instance.PlayerId, out float cd)) return;
             // Das Clampen des killTimer gilt für jede Chance-Instanz; das HUD-Kill-Button gehört
             // aber nur dem LOKALEN Spieler. SetKillTimer wird von TOR auch für fremde Spieler
@@ -1013,7 +1013,7 @@ namespace TOR_ChanceModifier {
             // was still left (audit 2026-10-04: a 45 s roll with 40 s left, then a meeting set 25, which
             // looked like a tick and cut the cooldown to 25; a quick meeting after a kill became a trick).
             // A tick lowers the timer by one frame, so "much lower than before" is never a tick.
-            float lobbyFull = lobby * (Mini.mini != null && __instance == Mini.mini ? (Mini.isGrownUp() ? 0.66f : 2f) : 1f);
+            float lobbyFull = lobby * (Mini.mini.Exists() && ChanceFast.Same(__instance, Mini.mini) ? (Mini.isGrownUp() ? 0.66f : 2f) : 1f);
             bool restart = time > __state + 0.001f
                 || (__state - time > 0.5f && Mathf.Abs(time - lobbyFull) < 0.01f);
             if (restart) {
@@ -1022,8 +1022,8 @@ namespace TOR_ChanceModifier {
             } else {
                 __instance.killTimer = Mathf.Clamp(time, 0f, cd);
             }
-            if (__instance.AmOwner && HudManager.Instance != null)
-                HudManager.Instance.KillButton.SetCoolDown(__instance.killTimer, cd);
+            if (__instance.Mine() && ChanceFast.Hud is { } hud && hud.Exists())
+                hud.KillButton.SetCoolDown(__instance.killTimer, cd);
         }
     }
 
@@ -1034,7 +1034,7 @@ namespace TOR_ChanceModifier {
     static class ChanceVentAccessPatch {
         public static void Postfix(PlayerControl player, ref bool __result) {
             if (!Chance.ventEnabled) return;
-            if (player == null) return;
+            if (player.Gone()) return;
             if (!Chance.isChance(player.PlayerId)) return;
             if (Chance.ventAccessMod.TryGetValue(player.PlayerId, out bool canVent) && canVent)
                 __result = true;
@@ -1077,22 +1077,22 @@ namespace TOR_ChanceModifier {
 
         public static void Postfix(HudManager __instance) {
             if (!Chance.ventEnabled) return;
-            if (__instance == null || __instance.ImpostorVentButton == null || __instance.UseButton == null) return;
-            var lp = PlayerControl.LocalPlayer;
-            if (lp == null || lp.Data == null) return;
-            if (lp.Data.Role != null && lp.Data.Role.IsImpostor) return; // impostors vent natively
+            if (__instance.Gone() || __instance.ImpostorVentButton.Gone() || __instance.UseButton.Gone()) return;
+            var lp = ChanceFast.Me;
+            if (lp.Gone() || lp.Info().Gone()) return;
+            if (lp.Info().Role.Exists() && lp.Info().Role.IsImpostor) return; // impostors vent natively
             if (!Chance.isChance(lp.PlayerId)) return;
             if (!Chance.ventAccessMod.TryGetValue(lp.PlayerId, out bool canVent) || !canVent) return;
 
             var vb = __instance.ImpostorVentButton;
-            if (!vb.isActiveAndEnabled) return;
+            if (!vb.IsUp()) return;
 
             // Collect the offsets of the role's currently-active ability buttons. Mirrored buttons sit
             // on the far right (outside the left cluster) and never collide with our candidate slots.
             occupied.Clear();
             foreach (var b in TheOtherRoles.Objects.CustomButton.buttons) {
                 if (b == null || b.mirror) continue;
-                if (b.actionButtonGameObject == null || !b.actionButtonGameObject.activeSelf) continue;
+                if (b.actionButtonGameObject.Gone() || !b.actionButtonGameObject.IsOn()) continue;
                 occupied.Add(b.PositionOffset);
             }
 
@@ -1130,8 +1130,8 @@ namespace TOR_ChanceModifier {
             // Only the reach of a KILL (User 2026-10-04): setTarget also picks the target of the Medic
             // shield, Shifter, Tracker, Morphling, Eraser, Arsonist and more, and those keep TOR's reach.
             if (killScope <= 0) return true;
-            PlayerControl tp = targetingPlayer ?? PlayerControl.LocalPlayer;
-            if (tp == null || tp.Data == null) return true;
+            PlayerControl tp = targetingPlayer ?? ChanceFast.Me;
+            if (tp.Gone() || tp.Info().Gone()) return true;
             if (!Chance.isChance(tp.PlayerId)) return true;
             if (!Chance.killDistanceMod.TryGetValue(tp.PlayerId, out float dist)) return true;
 
@@ -1145,9 +1145,9 @@ namespace TOR_ChanceModifier {
             foreach (var playerInfo in GameData.Instance.AllPlayers.GetFastEnumerator()) {
                 // Null guard: a late joiner or a player disconnecting at the wrong moment can have no
                 // Role yet; without the guard this prefix (which replaces TOR's setTarget) throws every frame.
-                if (playerInfo == null) continue;
+                if (playerInfo.Gone()) continue;
                 if (!playerInfo.Disconnected && playerInfo.PlayerId != tp.PlayerId && !playerInfo.IsDead
-                    && (!onlyCrewmates || (playerInfo.Role != null && !playerInfo.Role.IsImpostor))) {
+                    && (!onlyCrewmates || (playerInfo.Role.Exists() && !playerInfo.Role.IsImpostor))) {
                     PlayerControl @object = playerInfo.Object;
                     // AUDIT-2026-08-16: manual loop instead of Any(x => x == @object) - the lambda closes
                     // over @object, which changes every iteration, so LINQ allocated a fresh closure per
@@ -1160,7 +1160,7 @@ namespace TOR_ChanceModifier {
                         }
                         if (isUntargetable) continue;
                     }
-                    if (@object && (!@object.inVent || targetPlayersInVents)) {
+                    if (@object.Exists() && (!@object.inVent || targetPlayersInVents)) {
                         Vector2 vector = @object.GetTruePosition() - truePosition;
                         float magnitude = vector.magnitude;
                         if (magnitude <= num && !PhysicsHelpers.AnyNonTriggersBetween(
@@ -1233,11 +1233,11 @@ namespace TOR_ChanceModifier {
 
         public static void Postfix() {
             if (!Chance.sabotageEnabled) return;
-            var ship = ShipStatus.Instance;
-            if (ship == null) return;
+            var ship = ChanceFast.Ship;
+            if (ship.Gone()) return;
             try {
                 SabotageSystemType sab;
-                if (cachedSab != null && cachedShip == ship) {
+                if (cachedSab != null && ChanceFast.Same(cachedShip, ship)) {
                     sab = cachedSab;
                 } else {
                     if (ship.Systems == null || !ship.Systems.TryGetValue(SystemTypes.Sabotage, out var sys)) return;
@@ -1253,16 +1253,16 @@ namespace TOR_ChanceModifier {
                 // maximum over the living Chance impostors. Every client already holds every player's
                 // rolled values (RPC 200), so each one computes the same maximum the host does; before,
                 // a non-Chance teammate saw the vanilla timer and the host silently refused his click.
-                var lp = PlayerControl.LocalPlayer;
-                bool localImpostor = lp != null && lp.Data != null && lp.Data.Role != null && lp.Data.Role.IsImpostor;
-                bool host = AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost;
+                var lp = ChanceFast.Me;
+                bool localImpostor = lp.Exists() && lp.Info().Exists() && lp.Info().Role.Exists() && lp.Info().Role.IsImpostor;
+                bool host = ChanceFast.Client.Exists() && ChanceFast.Client.AmHost;
                 if (localImpostor || host) {
                     float? maxCd = null;
                     foreach (var kv in Chance.sabotageCdMod) {
                         if (!Chance.isChance(kv.Key)) continue;
-                        var p = Helpers.playerById(kv.Key);
-                        if (p == null || p.Data == null || p.Data.IsDead
-                            || p.Data.Role == null || !p.Data.Role.IsImpostor) continue;
+                        var p = ChanceFast.Player(kv.Key);
+                        if (p.Gone() || p.Info().Gone() || p.Info().IsDead
+                            || p.Info().Role.Gone() || !p.Info().Role.IsImpostor) continue;
                         if (maxCd == null || kv.Value > maxCd.Value) maxCd = kv.Value;
                     }
                     if (maxCd.HasValue) targetCd = maxCd; // host authority and the team's UI use the maximum
