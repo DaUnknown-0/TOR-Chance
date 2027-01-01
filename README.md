@@ -1,5 +1,9 @@
 # TOR Chance Modifier
 
+> **TOR - Unknown Chaos goes on in Rust: [Chance-rust](https://github.com/DaUnknown-0/Chance-rust).** Version 1.5.1 is the last one in C#. It fetches the Rust versions of all our
+> installed mods by itself and asks for a restart, your settings stay. If a start fails, the C# mods come back.
+> The 64-bit game (Epic Games, Microsoft Store) has no Rust version and stays on 1.5.1.
+
 A modifier plugin for [The Other Roles](https://github.com/TheOtherRolesAU/TheOtherRoles) that adds the **Chance** modifier: affected players get randomized speed, kill cooldown, vision, task count, vote weight, kill distance and sabotage cooldown — plus per-kill, auto-report and vent-access probabilities. Everything about them is random. It also ships an independent **Chaos Mode** that re-rolls roles after every meeting.
 
 This mod is not affiliated with Among Us or Innersloth LLC, and the content contained therein is not endorsed or otherwise sponsored by Innersloth LLC. Portions of the materials contained herein are property of Innersloth LLC. © Innersloth LLC.
